@@ -102,3 +102,22 @@ async def test_select_input_validates_range(fake_kvm):
     with pytest.raises(ValueError):
         await client.select_input(17)
     assert fake_kvm.received == []
+
+
+async def test_connections_are_spaced_by_min_interval(fake_kvm):
+    client = TESmartKVM("127.0.0.1", fake_kvm.port, timeout=1.0, min_interval=0.3)
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    for _ in range(3):
+        await client.get_current_input()
+    # first connect is immediate, the next two each wait ~0.3s
+    assert loop.time() - start >= 0.55
+
+
+async def test_min_interval_zero_does_not_wait(fake_kvm):
+    client = TESmartKVM("127.0.0.1", fake_kvm.port, timeout=1.0, min_interval=0)
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    for _ in range(3):
+        await client.get_current_input()
+    assert loop.time() - start < 0.5

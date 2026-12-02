@@ -129,7 +129,9 @@ input is **zero**-indexed (`0x00` = PC1) and the last byte is a checksum
 connection is kept open after the query — the client handles this.
 
 Each command uses a fresh TCP connection with retries; all device access is
-serialised, and everything is async so the web server never blocks on the
+serialised, connections are spaced at least 1 s apart and polling backs off
+(up to 5 min) while the switch is unreachable, because its tiny network stack
+hangs under rapid connect/close churn; and everything is async so the web server never blocks on the
 switch.
 
 ### Experimental: device network config

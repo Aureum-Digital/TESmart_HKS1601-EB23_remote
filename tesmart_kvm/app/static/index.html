@@ -616,7 +616,7 @@ async function saveConfig() {
     input_names: names,
     input_icons: icons,
     hidden_inputs: hidden,
-    poll_interval: parseFloat($("cfg-poll").value) || 5,
+    poll_interval: parseFloat($("cfg-poll").value) || 60,
   };
   try {
     await api("api/config", {

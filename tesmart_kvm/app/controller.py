@@ -20,6 +20,20 @@ logger = logging.getLogger(__name__)
 
 StateListener = Callable[[dict[str, Any]], None]
 
+# While the KVM is unreachable, back off between polls (10s, 20s, 40s ... up
+# to 5 min, never faster than poll_interval) instead of hammering a device
+# that is booting or whose network stack has hung.
+OFFLINE_BACKOFF_BASE = 10.0
+OFFLINE_BACKOFF_MAX = 300.0
+
+
+def poll_delay(poll_interval: float, failures: int) -> float:
+    """Seconds to wait before the next poll after `failures` consecutive misses."""
+    if failures <= 0:
+        return poll_interval
+    backoff = min(OFFLINE_BACKOFF_MAX, OFFLINE_BACKOFF_BASE * 2 ** (failures - 1))
+    return max(poll_interval, backoff)
+
 
 @dataclass
 class KVMState:
@@ -177,13 +191,20 @@ class KVMController:
 
     async def _poll_loop(self) -> None:
         logger.info("status poll loop started (every %.1fs)", self._poll_interval)
+        failures = 0
         while True:
             try:
                 await self.refresh(raise_errors=False)
             except Exception:  # noqa: BLE001 - poll loop must survive anything
                 logger.exception("unexpected error in poll loop")
+            failures = 0 if self.state.connected else failures + 1
+            delay = poll_delay(self._poll_interval, failures)
+            if failures:
+                logger.info("KVM unreachable; next poll in %.0fs", delay)
             self._wake.clear()
             try:
-                await asyncio.wait_for(self._wake.wait(), self._poll_interval)
+                await asyncio.wait_for(self._wake.wait(), delay)
             except asyncio.TimeoutError:
                 pass
+            else:
+                failures = 0  # explicit poke (config change): retry promptly

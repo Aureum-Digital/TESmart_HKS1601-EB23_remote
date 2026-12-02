@@ -17,7 +17,7 @@ protocol, with a web UI (Ingress), a REST API and MQTT entities.
 |---|---|---|
 | `kvm_host` | `10.0.4.50` | IP/hostname of the KVM switch |
 | `kvm_port` | `5000` | TCP control port of the switch |
-| `poll_interval` | `5` | Seconds between status polls |
+| `poll_interval` | `60` | Seconds between status polls. Commands sent from the add-on update the state immediately; polling only catches front-panel/remote changes. Keep it high: the KVM's network chip hangs under frequent connections. While the KVM is unreachable polls back off up to 5 min |
 | `mqtt_host` | *(empty)* | Empty = auto-discover the Mosquitto add-on; set for an external broker |
 | `mqtt_port` | `1883` | Broker port (used with an explicit `mqtt_host`) |
 | `mqtt_username` / `mqtt_password` | *(empty)* | Credentials for an explicit broker |

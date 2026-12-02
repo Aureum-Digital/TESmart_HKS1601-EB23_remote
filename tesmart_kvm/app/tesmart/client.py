@@ -4,7 +4,10 @@ Each command opens a fresh TCP connection, writes one frame and closes.
 For queries the connection is kept open until the response arrives (the
 device only answers on a still-open socket). All device access is
 serialised through an asyncio lock so concurrent web/MQTT requests do not
-interleave on the switch.
+interleave on the switch, and consecutive connection attempts are spaced by
+at least ``min_interval`` seconds: the device's tiny embedded TCP/IP stack
+(10 Mbit/s, very few sockets) stops answering entirely — even ARP — when it
+is hit with rapid connect/close churn.
 """
 
 from __future__ import annotations
@@ -36,12 +39,15 @@ class TESmartKVM:
         port: int = 5000,
         timeout: float = 2.0,
         retries: int = 2,
+        min_interval: float = 1.0,
     ) -> None:
         self.host = host
         self.port = port
         self.timeout = timeout
         self.retries = max(0, retries)
+        self.min_interval = max(0.0, min_interval)
         self._lock = asyncio.Lock()
+        self._last_connect: float | None = None
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"TESmartKVM({self.host}:{self.port})"
@@ -102,7 +108,17 @@ class TESmartKVM:
                 f"{self.retries + 1} attempt(s): {last_error}"
             ) from last_error
 
+    async def _wait_for_slot(self) -> None:
+        """Sleep until ``min_interval`` has passed since the last connect."""
+        loop = asyncio.get_running_loop()
+        if self._last_connect is not None:
+            wait = self._last_connect + self.min_interval - loop.time()
+            if wait > 0:
+                await asyncio.sleep(wait)
+        self._last_connect = loop.time()
+
     async def _send_once(self, payload: bytes, expect_response: bool) -> bytes:
+        await self._wait_for_slot()
         reader, writer = await asyncio.wait_for(
             asyncio.open_connection(self.host, self.port), self.timeout
         )

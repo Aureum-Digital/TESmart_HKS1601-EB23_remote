@@ -1,5 +1,5 @@
 name: KVM Network Remote
-version: "0.2.4"
+version: "0.2.5"
 slug: tesmart_kvm
 description: Web + MQTT controller for the TESmart HKS1601-EB23 16-port HDMI KVM switch
 url: https://github.com/Aureum-Digital/TESmart_HKS1601-EB23_remote
@@ -25,7 +25,7 @@ services:
 options:
   kvm_host: "10.0.4.50"
   kvm_port: 5000
-  poll_interval: 5
+  poll_interval: 60
   mqtt_host: ""
   mqtt_port: 1883
   mqtt_username: ""

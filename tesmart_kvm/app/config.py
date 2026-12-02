@@ -93,7 +93,7 @@ class AppConfig:
     input_icons: dict[str, str] = field(default_factory=dict)
     # Inputs hidden from the web UI grid only (API, MQTT and HA still see all 16)
     hidden_inputs: list[int] = field(default_factory=list)
-    poll_interval: float = 5.0
+    poll_interval: float = 60.0
 
     def to_dict(self) -> dict[str, Any]:
         return {
